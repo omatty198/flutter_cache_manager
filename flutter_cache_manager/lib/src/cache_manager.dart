@@ -17,6 +17,9 @@ import 'package:uuid/uuid.dart';
 class CacheManager implements BaseCacheManager {
   static CacheManagerLogLevel logLevel = CacheManagerLogLevel.none;
 
+  /// Called before opening a store so a host can migrate its on-disk cache.
+  static Future<void> Function(String cacheKey)? beforeStoreOpen;
+
   /// Creates a new instance of a cache manager. This can be used to retrieve
   /// files from the cache or download them online. The http headers are used
   /// for the maximum age of the files. The BaseCacheManager should only be

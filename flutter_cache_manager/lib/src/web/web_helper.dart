@@ -188,10 +188,6 @@ class WebHelper {
     var filePath = cacheObject.relativePath;
 
     if (!statusCodesFileNotChanged.contains(response.statusCode)) {
-      if (!filePath.endsWith(fileExtension)) {
-        //Delete old file directly when file extension changed
-        _removeOldFile(filePath);
-      }
       // Store new file on different path
       filePath = '${const Uuid().v1()}$fileExtension';
     }
@@ -217,28 +213,31 @@ class WebHelper {
     CacheObject cacheObject,
     FileServiceResponse response,
   ) async {
-    final file = await _store.fileSystem.createFile(cacheObject.relativePath);
-
     try {
+      final file = await _store.fileSystem.createFile(cacheObject.relativePath);
       var receivedBytes = 0;
-      final sink = file.openWrite();
       await response.content
-          .map((s) {
-            receivedBytes += s.length;
+          .map((chunk) {
+            receivedBytes += chunk.length;
             receivedBytesResultController.add(receivedBytes);
-            return s;
+            return chunk;
           })
-          .pipe(sink);
-    } on Object catch (e, stacktrace) {
-      receivedBytesResultController.addError(e, stacktrace);
+          .pipe(file.openWrite());
+    } on Object catch (error, stackTrace) {
+      try {
+        await _removeOldFile(cacheObject.relativePath);
+      } finally {
+        receivedBytesResultController.addError(error, stackTrace);
+      }
+    } finally {
+      await receivedBytesResultController.close();
     }
-    await receivedBytesResultController.close();
   }
 
   Future<void> _removeOldFile(String? relativePath) async {
     if (relativePath == null) return;
-    final file = await _store.fileSystem.createFile(relativePath);
     try {
+      final file = await _store.fileSystem.createFile(relativePath);
       if (await file.exists()) {
         await file.delete();
       }

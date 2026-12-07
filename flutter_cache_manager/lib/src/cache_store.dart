@@ -30,7 +30,16 @@ class CacheStore {
   CacheStore(Config config)
     : _config = config,
       fileSystem = config.fileSystem,
-      _cacheInfoRepository = config.repo.open().then((value) => config.repo);
+      _cacheInfoRepository = _openRepository(config);
+
+  static Future<CacheInfoRepository> _openRepository(Config config) async {
+    final beforeOpen = CacheManager.beforeStoreOpen;
+    if (beforeOpen != null) {
+      await beforeOpen(config.cacheKey);
+    }
+    await config.repo.open();
+    return config.repo;
+  }
 
   Future<FileInfo?> getFile(String key, {bool ignoreMemCache = false}) async {
     final cacheObject = await retrieveCacheData(
